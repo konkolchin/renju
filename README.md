@@ -1,32 +1,49 @@
 # Renju
 
-Japanese **five-in-a-row** (Renju rules) in the browser, with optional **Android** packaging and **robot** opponent (heuristic fallback or [Google Gemini](https://ai.google.dev/) when you supply an API key in the app).
+[![GitHub](https://img.shields.io/badge/GitHub-konkolchin%2Frenju-24292f?logo=github)](https://github.com/konkolchin/renju)
+[![Topics](https://img.shields.io/badge/topics-renju%20·%20android%20·%20webview-4a90e2)](https://github.com/konkolchin/renju)
+
+Japanese **five-in-a-row** ([Renju](https://en.wikipedia.org/wiki/Renju) rules) in the browser, packaged for **Android**, with a **robot** opponent (built-in heuristics or [Google Gemini](https://ai.google.dev/) when you add an API key).
+
+![Renju board and warm UI](docs/screenshot.png)
+
+## Features
+
+| Mode | Description |
+|------|-------------|
+| **Humans** | Two players on one device (browser or phone). |
+| **Robots** | Play Black or White vs Gemini; key stored in `localStorage`; offline fallback bot. |
+| **Android** | Kotlin WebView app (`android/`), Play Store–ready AAB build flow. |
+| **Console** | [`renju.py`](renju.py) for terminal play. |
+
+Renju forbids certain Black patterns (overlines, double-threes, double-fours, etc.); the in-app **rules** panel summarizes controls and restrictions.
 
 ## Play in the browser
 
-Open [`index.html`](index.html) in a modern browser (or serve the folder with any static file server).
+Open [`index.html`](index.html) locally, or use a static server:
 
-- **Humans:** two players on one device.
-- **Robots:** pick your color; optional Gemini API key is stored locally in the browser/WebView (`localStorage`).
+```bash
+python -m http.server 8765
+# http://127.0.0.1:8765/index.html
+```
 
 ## Android app
 
-The `android/` module is a thin **WebView** shell that loads the bundled game from assets. Opening the project in Android Studio builds a debug APK; release signing uses your own keystore (not included in this repo).
+The `android/` module loads the bundled game from assets.
 
-**Requirements:** JDK 17+ for Gradle (Android Studio usually configures this). If Gradle picks the wrong JDK, set `org.gradle.java.home` in `android/gradle.properties` locally — do not commit machine-specific paths.
-
-From `android/`:
+**Requirements:** JDK 17+ for Gradle. If needed, set `org.gradle.java.home` in `android/gradle.properties` on your machine (see commented example — do not commit personal paths).
 
 ```bash
+cd android
 ./gradlew assembleDebug
 ```
 
-The Gradle task copies the root `index.html` into `app/src/main/assets/` before packaging.
+Root `index.html` is copied into `app/src/main/assets/` during the build.
 
-## Console version
+## Resume / portfolio
 
-[`renju.py`](renju.py) is a small terminal implementation for quick local play/testing.
+Public repo: **[github.com/konkolchin/renju](https://github.com/konkolchin/renju)** — also listed on the [profile README](https://github.com/konkolchin).
 
 ## License
 
-Source is provided as-is for learning and personal use. Check Google Play listing policies and Gemini API terms if you publish a store build.
+Source is provided as-is for learning and personal use. Review [Google Play](https://play.google.com) policies and Gemini API terms before publishing a store build.
