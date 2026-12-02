@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#edd0a8">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Renju · Japanese Five-in-a-Row</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+JP:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* BALDA-inspired palette — cream UI, white grid, blue + soft yellow accents */
+    --cell: 38px;
+    --board-size: calc(15 * var(--cell));
+    --line: rgba(72, 68, 62, 0.4);
+    --bg: #edd0a8;
+    --panel: #fff9f0;
+    --panel-2: #e8c9a4;
+    --text: #2e2a26;
+    --text-dim: #736c64;
+    --accent: #4a90e2;
+    --accent-hover: #3a7bc8;
+    --accent-soft: #ffe082;
+    --accent-mint: #c8e6c9;
+    --danger: #e53935;
+    --black-stone: radial-gradient(circle at 32% 28%, #5a5a5a 0%, #1f1f1f 50%, #0a0a0a 100%);
+    --white-stone: radial-gradient(circle at 32% 28%, #ffffff 0%, #f5f2eb 45%, #d8d4cc 100%);
+    --balda-tile: linear-gradient(180deg, #ffffff 0%, #fff6e8 100%);
+    --balda-tile-text: #2e2a26;
+    --balda-tile-text-dim: rgba(46, 42, 38, 0.72);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { min-height: 100%; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(ellipse at 50% 18%, rgba(255, 210, 130, 0.55), transparent 58%),
+      radial-gradient(ellipse at 15% 0%, rgba(74, 144, 226, 0.14), transparent 52%),
+      radial-gradient(ellipse at 92% 88%, rgba(220, 145, 75, 0.38), transparent 48%),
+      repeating-linear-gradient(62deg, rgba(150, 95, 45, 0.09) 0 1px, transparent 1px 26px),
+      linear-gradient(175deg, #f5ddb8 0%, #e5b87a 52%, #dfb06a 100%);
+    color: var(--text);
+    padding: max(32px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    -webkit-font-smoothing: antialiased;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+
+  .app {
+    max-width: 1080px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: auto 320px;
+    gap: 32px;
+    align-items: start;
+  }
+
+  header.title {
+    grid-column: 1 / -1;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .title h1 {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 44px;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .title h1 .jp {
+    margin-right: 14px;
+    opacity: 0.85;
+  }
+  .title .sub {
+    color: var(--text-dim);
+    font-size: 12px;
+    margin-top: 6px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+  }
+
+  /* ----- Board area ----- */
+  .board-area { justify-self: center; }
+
+  .board-wrap {
+    display: grid;
+    grid-template-columns: 22px auto 22px;
+    grid-template-rows: 22px auto 22px;
+  }
+  .col-labels {
+    display: grid;
+    grid-template-columns: repeat(15, var(--cell));
+    align-items: center;
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+  .col-labels span { text-align: center; }
+  .row-labels {
+    display: grid;
+    grid-template-rows: repeat(15, var(--cell));
+    align-items: center;
+    justify-items: center;
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .col-top    { grid-column: 2; grid-row: 1; }
+  .col-bottom { grid-column: 2; grid-row: 3; }
+  .row-left   { grid-column: 1; grid-row: 2; }
+  .row-right  { grid-column: 3; grid-row: 2; }
+
+  .board {
+    grid-column: 2; grid-row: 2;
+    width: var(--board-size);
+    height: var(--board-size);
+    position: relative;
+    border-radius: 8px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.9), transparent 70%),
+      linear-gradient(180deg, #ffffff 0%, #faf7f0 100%);
+    box-shadow:
+      0 0 0 1px rgba(60, 55, 50, 0.1),
+      0 16px 40px -14px rgba(80, 65, 45, 0.22),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.95);
+  }
+
+  .grid {
+    position: absolute;
+    inset: calc(var(--cell) / 2);
+    pointer-events: none;
+  }
+
+  .cells {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(15, var(--cell));
+    grid-template-rows: repeat(15, var(--cell));
+  }
+  .cell {
+    position: relative;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .board.locked .cell { cursor: default; }
+
+  .stone {
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: drop 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .stone.black {
+    background: var(--black-stone);
+    box-shadow:
+      0 4px 9px rgba(0, 0, 0, 0.55),
+      inset -2px -3px 6px rgba(255, 255, 255, 0.05),
+      inset 2px 3px 6px rgba(255, 255, 255, 0.08);
+  }
+  .stone.white {
+    background: var(--white-stone);
+    box-shadow:
+      0 4px 9px rgba(0, 0, 0, 0.45),
+      inset -2px -3px 6px rgba(0, 0, 0, 0.12);
+  }
+  .stone.last::after {
+    content: '';
+    position: absolute;
+    inset: 38%;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.95;
+    box-shadow: 0 0 6px rgba(74, 144, 226, 0.55);
+  }
+  .stone.win {
+    animation: drop 180ms cubic-bezier(0.34, 1.56, 0.64, 1), winPulse 1.6s ease-in-out infinite;
+  }
+
+  /* Hover preview */
+  .preview {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 110ms ease;
+  }
+  .preview.black { background: var(--black-stone); }
+  .preview.white { background: var(--white-stone); }
+  .cell:not(.occupied):hover .preview { opacity: 0.45; }
+  .board.locked .preview { display: none; }
+  .board:not(.human-turn) .preview,
+  .board:not(.human-turn) .cell:not(.occupied):hover .preview { opacity: 0 !important; }
+
+  /* Forbidden marker (only set on Black's turn) */
+  .cell.forbidden::after {
+    content: '';
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 26%; height: 26%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--danger);
+    opacity: 0;
+    transition: opacity 110ms ease;
+    box-shadow: 0 0 8px rgba(226, 85, 85, 0.6);
+    pointer-events: none;
+  }
+  .cell.forbidden:hover::after { opacity: 0.95; }
+  .cell.forbidden:hover .preview { opacity: 0.20; }
+
+  @keyframes drop {
+    0%   { transform: scale(0.15); opacity: 0; }
+    60%  { opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes winPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(74,144,226,0.0), 0 4px 9px rgba(0,0,0,0.35); }
+    50%      { box-shadow: 0 0 18px 5px rgba(74,144,226,0.45), 0 4px 9px rgba(0,0,0,0.35); }
+  }
+
+  .win-line {
+    position: absolute;
+    inset: calc(var(--cell) / 2);
+    pointer-events: none;
+  }
+
+  /* ----- Side panel ----- */
+  .panel {
+    background: var(--panel);
+    border: 1px solid rgba(60, 55, 50, 0.1);
+    border-radius: 12px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: 0 10px 28px -14px rgba(60, 50, 35, 0.18);
+  }
+
+  .turn {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    background: var(--panel-2);
+    border-radius: 8px;
+  }
+  .turn-stone {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    animation: turnPulse 2.4s ease-in-out infinite;
+  }
+  .turn-stone.black { background: var(--black-stone); }
+  .turn-stone.white { background: var(--white-stone); }
+  @keyframes turnPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(74,144,226,0.0); }
+    50%      { box-shadow: 0 0 12px 3px rgba(74,144,226,0.35); }
+  }
+  .turn-text { display: flex; flex-direction: column; gap: 2px; }
+  .turn-label {
+    color: var(--text-dim);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+  .turn-name { font-weight: 600; font-size: 16px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat {
+    background: var(--panel-2);
+    padding: 10px 12px;
+    border-radius: 6px;
+  }
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+  .stat-value {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-weight: 500;
+    font-size: 16px;
+    margin-top: 2px;
+  }
+
+  .status {
+    font-size: 13.5px;
+    line-height: 1.45;
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    min-height: 44px;
+    border: 1px solid transparent;
+    transition: background 120ms, border-color 120ms;
+  }
+  .status.win {
+    background: rgba(255, 224, 130, 0.45);
+    border-color: rgba(74, 144, 226, 0.35);
+    color: #1e5a9e;
+    font-weight: 500;
+  }
+  .status.forbidden {
+    background: rgba(229, 57, 53, 0.1);
+    border-color: rgba(229, 57, 53, 0.35);
+    color: #c62828;
+    font-weight: 500;
+  }
+  .status.draw {
+    background: var(--panel-2);
+    border-color: rgba(60, 55, 50, 0.12);
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .buttons button.primary { grid-column: 1 / -1; }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid rgba(60, 55, 50, 0.12);
+    border-radius: 6px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: background 110ms, transform 80ms, border-color 110ms;
+  }
+  button:hover { background: #ebe5da; border-color: rgba(74, 144, 226, 0.35); }
+  button:active { transform: scale(0.97); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+  }
+  button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  .history {
+    background: var(--panel-2);
+    border-radius: 6px;
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    padding: 6px;
+  }
+  .history:empty::before {
+    content: 'No moves yet.';
+    display: block;
+    color: var(--text-dim);
+    font-family: 'Inter', sans-serif;
+    text-align: center;
+    padding: 14px;
+    font-size: 12px;
+  }
+  .history-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 1fr;
+    padding: 4px 8px;
+    border-radius: 4px;
+    align-items: center;
+  }
+  .history-row + .history-row { margin-top: 1px; }
+  .history-row .num { color: var(--text-dim); }
+  .history-row .b { color: #3d3d3d; }
+  .history-row .w { color: #5c5c5c; }
+  .history-row.last { background: rgba(255, 224, 130, 0.5); }
+
+  details.help {
+    background: var(--panel-2);
+    border-radius: 6px;
+  }
+  details.help summary {
+    padding: 10px 14px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 500;
+    list-style: none;
+  }
+  details.help summary::-webkit-details-marker { display: none; }
+  details.help summary::before {
+    content: '+';
+    display: inline-block;
+    width: 14px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  details.help[open] summary::before { content: '−'; }
+  details.help[open] summary { color: var(--text); }
+  .help-body {
+    padding: 0 14px 12px 28px;
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .help-body strong { color: var(--text); }
+  .help-body kbd {
+    background: #ebe5da;
+    border: 1px solid rgba(60, 55, 50, 0.15);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+  }
+
+  /* Scrollbar */
+  .history::-webkit-scrollbar { width: 6px; }
+  .history::-webkit-scrollbar-track { background: transparent; }
+  .history::-webkit-scrollbar-thumb {
+    background: rgba(60, 55, 50, 0.2);
+    border-radius: 3px;
+  }
+
+  /* ----- Responsive ----- */
+  @media (max-width: 920px) {
+    .app {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .panel { max-width: 480px; width: 100%; justify-self: center; }
+    :root { --cell: clamp(22px, 5.6vw, 38px); }
+  }
+  @media (max-width: 480px) {
+    body { padding: 16px 8px 32px; }
+    .title h1 { font-size: 32px; }
+    .board-wrap {
+      grid-template-columns: 18px auto 18px;
+      grid-template-rows: 18px auto 18px;
+    }
+    .col-labels, .row-labels { font-size: 9px; }
+  }
+
+  /* ----- Mode picker ----- */
+  .mode-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(237, 208, 168, 0.94);
+    backdrop-filter: blur(8px);
+  }
+  .mode-overlay.hidden { display: none; }
+  .mode-dialog {
+    width: min(440px, 100%);
+    background: var(--panel);
+    border: 1px solid rgba(60, 55, 50, 0.1);
+    border-radius: 14px;
+    padding: 28px 24px 24px;
+    box-shadow: 0 20px 48px -16px rgba(60, 50, 35, 0.2);
+  }
+  .mode-dialog h2 {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.35rem;
+    font-weight: 500;
+    color: var(--accent);
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .mode-dialog .mode-lead {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-bottom: 22px;
+    line-height: 1.45;
+  }
+  .mode-choices {
+    display: grid;
+    gap: 12px;
+  }
+  .mode-card {
+    text-align: left;
+    padding: 16px 18px;
+    border-radius: 10px;
+    border: 1px solid rgba(74, 144, 226, 0.28);
+    cursor: pointer;
+    color: var(--balda-tile-text);
+    background: var(--balda-tile);
+    box-shadow:
+      0 4px 12px -4px rgba(60, 50, 35, 0.12),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+    transition: border-color 120ms, box-shadow 120ms, transform 80ms, background 120ms;
+  }
+  .mode-card:hover {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, #fffef9 0%, #fff3cc 100%);
+    box-shadow:
+      0 6px 16px -4px rgba(74, 144, 226, 0.2),
+      inset 0 0 0 2px rgba(255, 224, 130, 0.6);
+  }
+  .mode-card:active { transform: scale(0.98); }
+  .mode-card-title {
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 4px;
+    color: var(--balda-tile-text);
+  }
+  .mode-card-desc {
+    font-size: 12.5px;
+    color: var(--balda-tile-text-dim);
+    line-height: 1.45;
+  }
+  .key-saved-msg {
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .btn-text {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .btn-text:hover { color: var(--accent-hover); }
+  .gemini-key-field.hidden { display: none; }
+  .gemini-key-saved.hidden { display: none; }
+  .robot-setup {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(60, 55, 50, 0.1);
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .robot-setup.visible { display: flex; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(60, 55, 50, 0.15);
+    background: #ffffff;
+    color: var(--text);
+  }
+  .field input:focus, .field select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .field-hint {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+  .mode-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .mode-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    padding: 8px 10px;
+    background: var(--panel-2);
+    border-radius: 6px;
+    margin-bottom: 4px;
+  }
+  .mode-badge strong { color: var(--text); font-weight: 500; }
+  .board.ai-thinking { pointer-events: none; opacity: 0.92; }
+  .board.ai-thinking::after {
+    content: 'Gemini is thinking…';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    background: rgba(237, 208, 168, 0.82);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div class="mode-overlay" id="mode-overlay" role="dialog" aria-labelledby="mode-title" aria-modal="true">
+    <div class="mode-dialog">
+      <h2 id="mode-title">Choose how to play</h2>
+      <p class="mode-lead">Same board and Renju rules — pick local two‑player or an AI opponent.</p>
+      <div class="mode-choices" id="mode-choices">
+        <button type="button" class="mode-card" id="pick-human" data-mode="human">
+          <div class="mode-card-title">Play with humans</div>
+          <div class="mode-card-desc">Two players on one device. Pass the phone or sit together at the board.</div>
+        </button>
+        <button type="button" class="mode-card" id="pick-robot" data-mode="robot">
+          <div class="mode-card-title">Play with robots</div>
+          <div class="mode-card-desc">You vs Gemini (Google AI). Uses your API key; falls back to a simple built‑in bot if offline.</div>
+        </button>
+      </div>
+      <div class="robot-setup" id="robot-setup">
+        <div class="field">
+          <label for="human-color">You play as</label>
+          <select id="human-color">
+            <option value="B">Black (moves first)</option>
+            <option value="W">White</option>
+          </select>
+        </div>
+        <div class="field gemini-key-saved hidden" id="gemini-key-saved">
+          <p class="key-saved-msg">Gemini key is saved on this device.</p>
+          <button type="button" class="btn-text" id="btn-change-gemini-key">Change API key</button>
+        </div>
+        <div class="field gemini-key-field" id="gemini-key-field">
+          <label for="gemini-key">Gemini API key</label>
+          <input type="password" id="gemini-key" autocomplete="off" placeholder="AIza…" />
+          <p class="field-hint">Saved only on this device. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Get a key</a>. Leave empty to use the basic robot.</p>
+        </div>
+        <div class="mode-actions">
+          <button type="button" id="robot-back">Back</button>
+          <button type="button" class="primary" id="robot-start">Start game</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app">
+    <header class="title">
+      <h1><span class="jp">連珠</span>Renju</h1>
+      <div class="sub">Japanese Five-in-a-Row</div>
+    </header>
+
+    <div class="board-area">
+      <div class="board-wrap">
+        <div class="col-labels col-top"    id="cols-top"></div>
+        <div class="col-labels col-bottom" id="cols-bottom"></div>
+        <div class="row-labels row-left"   id="rows-left"></div>
+        <div class="row-labels row-right"  id="rows-right"></div>
+        <div class="board" id="board">
+          <svg class="grid" viewBox="0 0 14 14" preserveAspectRatio="none" id="grid"></svg>
+          <div class="cells" id="cells"></div>
+          <svg class="win-line" viewBox="0 0 14 14" preserveAspectRatio="none" id="win-line"></svg>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="turn">
+        <div class="turn-stone black" id="turn-stone"></div>
+        <div class="turn-text">
+          <span class="turn-label">Current player</span>
+          <span class="turn-name" id="turn-name">Black</span>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Move</div>
+          <div class="stat-value" id="stat-move">1</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Last</div>
+          <div class="stat-value" id="stat-last">—</div>
+        </div>
+      </div>
+
+      <div class="mode-badge" id="mode-badge"><span>Mode:</span> <strong id="mode-label">—</strong></div>
+
+      <div class="status" id="status">Black to move. Click an intersection.</div>
+
+      <div class="buttons">
+        <button class="primary" id="btn-new" title="Start a new game (N)">New Game</button>
+        <button id="btn-undo" title="Undo last move (U)">Undo</button>
+        <button id="btn-pass" title="Skip your turn">Pass</button>
+        <button id="btn-change-mode" title="Return to mode selection">Mode</button>
+      </div>
+
+      <div class="history" id="history"></div>
+
+      <details class="help">
+        <summary>Renju rules &amp; controls</summary>
+        <div class="help-body">
+          Black moves first. Make a row of <strong>exactly five</strong> stones — horizontal, vertical or diagonal — to win.
+          <br><br>
+          Black is restricted: <strong>overline</strong> (six or more in a row), <strong>double-four</strong>, and
+          <strong>double-three</strong> all lose the game. White has no restrictions and wins with five or more in a row.
+          <br><br>
+          Cells forbidden to Black are marked with a small red dot on hover.
+          <br><br>
+          <strong>Play with robots:</strong> choose Gemini in the mode screen; your API key stays in the browser only.
+          <br><br>
+          Shortcuts: <kbd>U</kbd> undo · <kbd>N</kbd> new game · <kbd>Esc</kbd> clear focus
+        </div>
+      </details>
+    </aside>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- Constants ----------
+  const SIZE = 15;
+  const COLS = 'ABCDEFGHJKLMNOP';
+  const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  const STAR_POINTS = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
+  const BLACK = 'B';
+  const WHITE = 'W';
+  const EMPTY = '';
+
+  // ---------- Game state ----------
+  function newBoard() {
+    return Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+  }
+  let board = newBoard();
+  let history = []; // [{ color, x, y }]
+  let turn = 0;
+  let gameOver = false;
+
+  const GEMINI_MODEL = 'gemini-2.0-flash';
+  const STORAGE_KEY = 'renju-gemini-api-key';
+  let playMode = 'human'; // 'human' | 'robot'
+  let humanColor = BLACK;
+  let aiBusy = false;
+
+  // ---------- Rule helpers (port of renju.py) ----------
+  function inBounds(x, y) {
+    return x >= 0 && x < SIZE && y >= 0 && y < SIZE;
+  }
+
+  function getLine(x, y, dx, dy, radius) {
+    if (radius == null) radius = 4;
+    let s = '';
+    for (let i = -radius; i <= radius; i++) {
+      const nx = x + i * dx;
+      const ny = y + i * dy;
+      if (!inBounds(nx, ny)) s += '#';
+      else s += board[ny][nx] || '.';
+    }
+    return s;
+  }
+
+  function runsPerDirection(x, y, color) {
+    return DIRS.map(([dx, dy]) => {
+      let run = 1;
+      let nx = x + dx, ny = y + dy;
+      while (inBounds(nx, ny) && board[ny][nx] === color) {
+        run++; nx += dx; ny += dy;
+      }
+      nx = x - dx; ny = y - dy;
+      while (inBounds(nx, ny) && board[ny][nx] === color) {
+        run++; nx -= dx; ny -= dy;
+      }
+      return run;
+    });
+  }
+
+  function hasFourInDir(x, y, dx, dy, color) {
+    const line = getLine(x, y, dx, dy, 4);
+    const center = 4;
+    for (let start = 0; start < 5; start++) {
+      if (!(start <= center && center <= start + 4)) continue;
+      const win = line.slice(start, start + 5);
+      let cc = 0, ec = 0, emptyOff = -1;
+      for (let i = 0; i < 5; i++) {
+        if (win[i] === color) cc++;
+        else if (win[i] === '.') { ec++; emptyOff = i; }
+      }
+      if (cc === 4 && ec === 1) {
+        const idx = start + emptyOff;
+        const test = line.slice(0, idx) + color + line.slice(idx + 1);
+        let run = 1;
+        for (let i = idx + 1; i < test.length && test[i] === color; i++) run++;
+        for (let i = idx - 1; i >= 0 && test[i] === color; i--) run++;
+        if (run === 5) return true;
+      }
+    }
+    return false;
+  }
+
+  function hasOpenThreeInDir(x, y, dx, dy, color) {
+    const line = getLine(x, y, dx, dy, 4);
+    const center = 4;
+    const target = '.' + color.repeat(4) + '.';
+    for (let i = 0; i < line.length; i++) {
+      if (line[i] !== '.') continue;
+      const test = line.slice(0, i) + color + line.slice(i + 1);
+      let idx = test.indexOf(target);
+      while (idx !== -1) {
+        const lo = idx + 1, hi = idx + 4;
+        if (lo <= center && center <= hi && lo <= i && i <= hi) return true;
+        idx = test.indexOf(target, idx + 1);
+      }
+    }
+    return false;
+  }
+
+  function checkBlackForbidden(x, y) {
+    const runs = runsPerDirection(x, y, BLACK);
+    if (runs.some(r => r >= 6)) return 'overline (6 or more in a row)';
+    let fours = 0;
+    for (const [dx, dy] of DIRS) if (hasFourInDir(x, y, dx, dy, BLACK)) fours++;
+    if (fours >= 2) return 'double-four';
+    let threes = 0;
+    for (const [dx, dy] of DIRS) if (hasOpenThreeInDir(x, y, dx, dy, BLACK)) threes++;
+    if (threes >= 2) return 'double-three';
+    return null;
+  }
+
+  // Returns the 5 cells of the winning row (containing the new stone), or null.
+  function findWinningLine(x, y, color) {
+    for (const [dx, dy] of DIRS) {
+      let sx = x, sy = y;
+      while (inBounds(sx - dx, sy - dy) && board[sy - dy][sx - dx] === color) {
+        sx -= dx; sy -= dy;
+      }
+      const cells = [];
+      let cx = sx, cy = sy;
+      while (inBounds(cx, cy) && board[cy][cx] === color) {
+        cells.push({ x: cx, y: cy });
+        cx += dx; cy += dy;
+      }
+      if (cells.length >= 5) {
+        for (let i = 0; i + 5 <= cells.length; i++) {
+          const segment = cells.slice(i, i + 5);
+          if (segment.some(c => c.x === x && c.y === y)) return segment;
+        }
+      }
+    }
+    return null;
+  }
+
+  function formatMove(x, y) { return COLS[x] + (SIZE - y); }
+  function colorName(c)     { return c === BLACK ? 'Black' : 'White'; }
+  function currentColor()   { return turn % 2 === 0 ? BLACK : WHITE; }
+
+  function parseMove(s) {
+    if (!s) return null;
+    s = String(s).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const m = s.match(/^([A-HJ-NP])(\d{1,2})$/);
+    if (!m) return null;
+    const col = COLS.indexOf(m[1]);
+    const row = parseInt(m[2], 10);
+    if (col < 0 || row < 1 || row > SIZE) return null;
+    const y = SIZE - row;
+    const x = col;
+    return { x, y };
+  }
+
+  function extractCoordinate(text) {
+    const upper = String(text).toUpperCase();
+    const re = /(^|[^A-Z])([A-HJ-NP])(1[0-5]|[1-9])\b/g;
+    let m;
+    while ((m = re.exec(upper)) !== null) {
+      const p = parseMove(m[2] + m[3]);
+      if (p) return p;
+    }
+    for (const line of upper.split(/\r?\n/)) {
+      const t = line.trim();
+      if (/^[A-HJ-NP](1[0-5]|[1-9])$/.test(t)) {
+        const p = parseMove(t);
+        if (p) return p;
+      }
+    }
+    return null;
+  }
+
+  function boardToAscii() {
+    const lines = [];
+    for (let y = 0; y < SIZE; y++) {
+      let row = (SIZE - y).toString().padStart(2, ' ') + ' ';
+      for (let x = 0; x < SIZE; x++) {
+        const c = board[y][x];
+        row += (c === BLACK ? 'X' : c === WHITE ? 'O' : '.') + ' ';
+      }
+      lines.push(row.trimEnd());
+    }
+    lines.push('   ' + COLS.split('').join(' '));
+    return lines.join('\n');
+  }
+
+  function isBlackMoveLegal(x, y) {
+    if (board[y][x] !== EMPTY) return false;
+    board[y][x] = BLACK;
+    const runs = runsPerDirection(x, y, BLACK);
+    const wins = runs.some(r => r === 5);
+    const forbidden = wins ? null : checkBlackForbidden(x, y);
+    board[y][x] = EMPTY;
+    return wins || !forbidden;
+  }
+
+  function legalMovesFor(color) {
+    const moves = [];
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        if (board[y][x] !== EMPTY) continue;
+        if (color === BLACK) {
+          if (isBlackMoveLegal(x, y)) moves.push({ x, y });
+        } else {
+          moves.push({ x, y });
+        }
+      }
+    }
+    return moves;
+  }
+
+  function aiColor() {
+    return humanColor === BLACK ? WHITE : BLACK;
+  }
+
+  function isHumanTurn() {
+    return playMode === 'human' || currentColor() === humanColor;
+  }
+
+  function playerDisplayName(color) {
+    if (playMode === 'human') return colorName(color);
+    if (color === humanColor) return colorName(color) + ' (you)';
+    return colorName(color) + ' (Gemini)';
+  }
+
+  // ---------- DOM refs ----------
+  const boardEl    = document.getElementById('board');
+  const cellsEl    = document.getElementById('cells');
+  const gridSvg    = document.getElementById('grid');
+  const winLineSvg = document.getElementById('win-line');
+  const turnStone  = document.getElementById('turn-stone');
+  const turnName   = document.getElementById('turn-name');
+  const statMove   = document.getElementById('stat-move');
+  const statLast   = document.getElementById('stat-last');
+  const statusEl   = document.getElementById('status');
+  const historyEl  = document.getElementById('history');
+  const colsTop    = document.getElementById('cols-top');
+  const colsBottom = document.getElementById('cols-bottom');
+  const rowsLeft   = document.getElementById('rows-left');
+  const rowsRight  = document.getElementById('rows-right');
+  const btnNew         = document.getElementById('btn-new');
+  const btnUndo        = document.getElementById('btn-undo');
+  const btnPass        = document.getElementById('btn-pass');
+  const btnChangeMode  = document.getElementById('btn-change-mode');
+  const modeOverlay    = document.getElementById('mode-overlay');
+  const modeChoices    = document.getElementById('mode-choices');
+  const robotSetup     = document.getElementById('robot-setup');
+  const pickHuman      = document.getElementById('pick-human');
+  const pickRobot      = document.getElementById('pick-robot');
+  const robotBack      = document.getElementById('robot-back');
+  const robotStart     = document.getElementById('robot-start');
+  const humanColorSel  = document.getElementById('human-color');
+  const geminiKeyInput = document.getElementById('gemini-key');
+  const geminiKeyField = document.getElementById('gemini-key-field');
+  const geminiKeySaved = document.getElementById('gemini-key-saved');
+  const btnChangeGeminiKey = document.getElementById('btn-change-gemini-key');
+  const modeLabel      = document.getElementById('mode-label');
+
+  // ---------- Rendering ----------
+  function buildGrid() {
+    const lines = [];
+    for (let i = 0; i < 15; i++) {
+      lines.push(`<line x1="0" y1="${i}" x2="14" y2="${i}" stroke="var(--line)" stroke-width="0.04" />`);
+      lines.push(`<line x1="${i}" y1="0" x2="${i}" y2="14" stroke="var(--line)" stroke-width="0.04" />`);
+    }
+    for (const [sx, sy] of STAR_POINTS) {
+      lines.push(`<circle cx="${sx}" cy="${sy}" r="0.16" fill="var(--line)" />`);
+    }
+    gridSvg.innerHTML = lines.join('');
+  }
+
+  function buildCells() {
+    const frag = document.createDocumentFragment();
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.x = x;
+        cell.dataset.y = y;
+        cell.setAttribute('aria-label', formatMove(x, y));
+        const preview = document.createElement('div');
+        preview.className = 'preview';
+        cell.appendChild(preview);
+        frag.appendChild(cell);
+      }
+    }
+    cellsEl.innerHTML = '';
+    cellsEl.appendChild(frag);
+  }
+
+  function buildLabels() {
+    const cols = Array.from(COLS).map(c => `<span>${c}</span>`).join('');
+    colsTop.innerHTML = cols;
+    colsBottom.innerHTML = cols;
+    let rows = '';
+    for (let i = SIZE; i >= 1; i--) rows += `<span>${i}</span>`;
+    rowsLeft.innerHTML = rows;
+    rowsRight.innerHTML = rows;
+  }
+
+  function cellAt(x, y) { return cellsEl.children[y * SIZE + x]; }
+
+  function placeStoneVisual(x, y, color, isLast) {
+    const cell = cellAt(x, y);
+    cell.classList.add('occupied');
+    const old = cell.querySelector('.stone');
+    if (old) old.remove();
+    const stone = document.createElement('div');
+    stone.className = 'stone ' + (color === BLACK ? 'black' : 'white');
+    if (isLast) stone.classList.add('last');
+    cell.appendChild(stone);
+  }
+
+  function clearLastMarker() {
+    cellsEl.querySelectorAll('.stone.last').forEach(s => s.classList.remove('last'));
+  }
+
+  function removeStoneVisual(x, y) {
+    const cell = cellAt(x, y);
+    cell.classList.remove('occupied');
+    const stone = cell.querySelector('.stone');
+    if (stone) stone.remove();
+  }
+
+  function refreshPreviewColors() {
+    const previewColor = playMode === 'robot' ? humanColor : currentColor();
+    const cls = 'preview ' + (previewColor === BLACK ? 'black' : 'white');
+    cellsEl.querySelectorAll('.preview').forEach(p => p.className = cls);
+  }
+
+  function refreshInteractionState() {
+    const humanTurn = playMode === 'human' || (isHumanTurn() && !aiBusy && !gameOver);
+    boardEl.classList.toggle('human-turn', humanTurn);
+    refreshPreviewColors();
+    refreshForbiddenHints();
+  }
+
+  function refreshForbiddenHints() {
+    cellsEl.querySelectorAll('.cell.forbidden').forEach(c => c.classList.remove('forbidden'));
+    if (gameOver) return;
+    if (currentColor() !== BLACK) return;
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        if (board[y][x] !== EMPTY) continue;
+        board[y][x] = BLACK;
+        const runs = runsPerDirection(x, y, BLACK);
+        const isWin = runs.some(r => r === 5);
+        let forbidden = null;
+        if (!isWin) forbidden = checkBlackForbidden(x, y);
+        board[y][x] = EMPTY;
+        if (forbidden) cellAt(x, y).classList.add('forbidden');
+      }
+    }
+  }
+
+  function drawWinLine(cells) {
+    if (!cells || !cells.length) { winLineSvg.innerHTML = ''; return; }
+    const a = cells[0];
+    const b = cells[cells.length - 1];
+    winLineSvg.innerHTML =
+      `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" ` +
+      `stroke="rgba(74,144,226,0.92)" stroke-width="0.18" stroke-linecap="round">` +
+      `<animate attributeName="stroke-width" values="0.18;0.32;0.18" dur="1.6s" repeatCount="indefinite"/>` +
+      `</line>`;
+    for (const c of cells) {
+      const stone = cellAt(c.x, c.y).querySelector('.stone');
+      if (stone) stone.classList.add('win');
+    }
+  }
+
+  function renderHistory() {
+    if (history.length === 0) { historyEl.innerHTML = ''; return; }
+    let html = '';
+    for (let i = 0; i < history.length; i += 2) {
+      const num = (i / 2) + 1;
+      const b = history[i];
+      const w = history[i + 1];
+      const isLast = (i + 2 >= history.length);
+      html += `<div class="history-row${isLast ? ' last' : ''}">`
+            + `<span class="num">${num}.</span>`
+            + `<span class="b">${b ? formatMove(b.x, b.y) : ''}</span>`
+            + `<span class="w">${w ? formatMove(w.x, w.y) : ''}</span>`
+            + `</div>`;
+    }
+    historyEl.innerHTML = html;
+    historyEl.scrollTop = historyEl.scrollHeight;
+  }
+
+  function updatePanel(msg, kind) {
+    const c = currentColor();
+    turnStone.className = 'turn-stone ' + (c === BLACK ? 'black' : 'white');
+    turnName.textContent = playerDisplayName(c) + (gameOver ? ' (game over)' : '');
+    statMove.textContent = String(turn + 1);
+    statLast.textContent = history.length
+      ? formatMove(history[history.length - 1].x, history[history.length - 1].y)
+      : '—';
+    if (msg !== undefined) {
+      statusEl.textContent = msg;
+      statusEl.className = 'status' + (kind ? ' ' + kind : '');
+    }
+    btnUndo.disabled = history.length === 0 || aiBusy;
+    btnPass.disabled = gameOver || playMode === 'robot' || aiBusy;
+    if (playMode === 'robot' && !gameOver && !aiBusy && !isHumanTurn()) {
+      btnPass.disabled = true;
+    }
+  }
+
+  function updateModeLabel() {
+    if (playMode === 'human') {
+      modeLabel.textContent = 'Humans (local)';
+    } else {
+      const key = localStorage.getItem(STORAGE_KEY);
+      modeLabel.textContent = key ? 'vs Gemini' : 'vs basic robot';
+    }
+  }
+
+  function hasSavedGeminiKey() {
+    return !!(localStorage.getItem(STORAGE_KEY) || '').trim();
+  }
+
+  function refreshRobotSetupUi(showKeyField) {
+    const saved = hasSavedGeminiKey();
+    const editKey = showKeyField === true || !saved;
+    geminiKeySaved.classList.toggle('hidden', editKey);
+    geminiKeyField.classList.toggle('hidden', !editKey);
+    if (editKey) {
+      geminiKeyInput.value = saved ? localStorage.getItem(STORAGE_KEY) : '';
+    }
+  }
+
+  function showModeOverlay() {
+    modeOverlay.classList.remove('hidden');
+    modeChoices.style.display = '';
+    robotSetup.classList.remove('visible');
+    refreshRobotSetupUi(false);
+  }
+
+  function hideModeOverlay() {
+    modeOverlay.classList.add('hidden');
+  }
+
+  function setAiThinking(on) {
+    aiBusy = on;
+    boardEl.classList.toggle('ai-thinking', on);
+    refreshInteractionState();
+    updatePanel();
+  }
+
+  // ---------- Move logic ----------
+  function tryMove(x, y, fromAi) {
+    if (gameOver) return;
+    if (!fromAi && aiBusy) return;
+    if (playMode === 'robot' && !fromAi && !isHumanTurn()) return;
+    if (board[y][x] !== EMPTY) return;
+    const color = currentColor();
+    board[y][x] = color;
+    history.push({ color, x, y });
+    clearLastMarker();
+    placeStoneVisual(x, y, color, true);
+
+    const runs = runsPerDirection(x, y, color);
+
+    if (color === BLACK) {
+      if (runs.some(r => r === 5)) {
+        gameOver = true;
+        const win = findWinningLine(x, y, BLACK);
+        drawWinLine(win);
+        boardEl.classList.add('locked');
+        turn++;
+        refreshForbiddenHints();
+        updatePanel(`Black plays ${formatMove(x, y)} and wins with five in a row!`, 'win');
+        renderHistory();
+        return;
+      }
+      const forbidden = checkBlackForbidden(x, y);
+      if (forbidden) {
+        gameOver = true;
+        boardEl.classList.add('locked');
+        turn++;
+        refreshForbiddenHints();
+        updatePanel(`Black played ${formatMove(x, y)} — forbidden move: ${forbidden}. White wins!`, 'forbidden');
+        renderHistory();
+        return;
+      }
+    } else {
+      if (runs.some(r => r >= 5)) {
+        gameOver = true;
+        const win = findWinningLine(x, y, WHITE);
+        drawWinLine(win);
+        boardEl.classList.add('locked');
+        turn++;
+        refreshForbiddenHints();
+        updatePanel(`White plays ${formatMove(x, y)} and wins with five in a row!`, 'win');
+        renderHistory();
+        return;
+      }
+    }
+
+    turn++;
+    if (history.length === SIZE * SIZE) {
+      gameOver = true;
+      boardEl.classList.add('locked');
+      refreshForbiddenHints();
+      updatePanel('Draw — board is full.', 'draw');
+      renderHistory();
+      return;
+    }
+    refreshInteractionState();
+    updatePanel(`${playerDisplayName(currentColor())} to move.`);
+    renderHistory();
+    maybeAiTurn();
+  }
+
+  function maybeAiTurn() {
+    if (playMode !== 'robot' || gameOver || aiBusy) return;
+    if (currentColor() !== aiColor()) return;
+    setTimeout(() => { runAiTurn(); }, 280);
+  }
+
+  function countDirection(x, y, dx, dy, color) {
+    let n = 0;
+    let cx = x + dx, cy = y + dy;
+    while (inBounds(cx, cy) && board[cy][cx] === color) { n++; cx += dx; cy += dy; }
+    return n;
+  }
+
+  function wouldWinIf(color, x, y) {
+    if (board[y][x] !== EMPTY) return false;
+    board[y][x] = color;
+    const runs = runsPerDirection(x, y, color);
+    board[y][x] = EMPTY;
+    if (color === BLACK) return runs.some(r => r === 5);
+    return runs.some(r => r >= 5);
+  }
+
+  function pickHeuristicMove(color) {
+    const moves = legalMovesFor(color);
+    if (!moves.length) return null;
+    const opp = color === BLACK ? WHITE : BLACK;
+    let best = null, bestScore = -Infinity;
+    for (const { x, y } of moves) {
+      let score = Math.random() * 0.01;
+      if (wouldWinIf(color, x, y)) score += 10000;
+      if (wouldWinIf(opp, x, y)) score += 5000;
+      for (const [dx, dy] of DIRS) {
+        score += countDirection(x, y, dx, dy, color) * 12;
+        score += countDirection(x, y, dx, dy, opp) * 8;
+      }
+      if (score > bestScore) { bestScore = score; best = { x, y }; }
+    }
+    return best;
+  }
+
+  async function fetchGeminiMove(color) {
+    const apiKey = localStorage.getItem(STORAGE_KEY);
+    if (!apiKey) return null;
+    const legal = legalMovesFor(color).map(m => formatMove(m.x, m.y));
+    if (!legal.length) return null;
+    const prompt =
+      `You are playing Renju (Japanese five-in-a-row) on a 15×15 board.\n` +
+      `Columns: ${COLS} (letter I is skipped). Rows: 1 at the bottom through 15 at the top.\n` +
+      `You are ${colorName(color)} (${color === BLACK ? 'X' : 'O'}). ` +
+      (color === BLACK
+        ? 'Black wins only with exactly five in a row; six or more (overline), double-four, and double-open-three are forbidden and lose immediately.\n'
+        : 'White wins with five or more in a row; no restrictions.\n') +
+      `Current board (row numbers on the left):\n${boardToAscii()}\n\n` +
+      `Legal moves for you: ${legal.join(', ')}\n\n` +
+      `Reply with exactly ONE coordinate from the legal list, e.g. H8. No explanation.`;
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 32 }
+      })
+    });
+    if (!res.ok) throw new Error('Gemini API error ' + res.status);
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const coord = extractCoordinate(text);
+    if (!coord) return null;
+    const ok = legal.includes(formatMove(coord.x, coord.y));
+    return ok ? coord : null;
+  }
+
+  async function runAiTurn() {
+    if (gameOver || playMode !== 'robot' || currentColor() !== aiColor()) return;
+    setAiThinking(true);
+    const color = aiColor();
+    let move = null;
+    try {
+      updatePanel('Gemini is thinking…', null);
+      move = await fetchGeminiMove(color);
+    } catch (e) {
+      console.warn('Gemini move failed', e);
+    }
+    if (!move) {
+      move = pickHeuristicMove(color);
+      if (localStorage.getItem(STORAGE_KEY)) {
+        updatePanel('Gemini unavailable — basic robot plays instead.', null);
+      }
+    }
+    setAiThinking(false);
+    if (!move || gameOver) return;
+    tryMove(move.x, move.y, true);
+  }
+
+  function undo() {
+    if (history.length === 0 || aiBusy) return;
+    const last = history.pop();
+    board[last.y][last.x] = EMPTY;
+    removeStoneVisual(last.x, last.y);
+    turn = Math.max(0, turn - 1);
+    gameOver = false;
+    boardEl.classList.remove('locked');
+    winLineSvg.innerHTML = '';
+    cellsEl.querySelectorAll('.stone.win').forEach(s => s.classList.remove('win'));
+    if (history.length) {
+      const m = history[history.length - 1];
+      const stone = cellAt(m.x, m.y).querySelector('.stone');
+      if (stone) stone.classList.add('last');
+    }
+    refreshInteractionState();
+    updatePanel(`${playerDisplayName(currentColor())} to move.`);
+    renderHistory();
+  }
+
+  function pass() {
+    if (gameOver || playMode === 'robot') return;
+    const passer = colorName(currentColor());
+    turn++;
+    refreshInteractionState();
+    updatePanel(`${passer} passed. ${colorName(currentColor())} to move.`);
+  }
+
+  function reset() {
+    board = newBoard();
+    history = [];
+    turn = 0;
+    gameOver = false;
+    aiBusy = false;
+    boardEl.classList.remove('locked', 'ai-thinking');
+    winLineSvg.innerHTML = '';
+    cellsEl.querySelectorAll('.stone').forEach(s => s.remove());
+    cellsEl.querySelectorAll('.cell').forEach(c => c.classList.remove('occupied', 'forbidden'));
+    refreshInteractionState();
+    const msg = playMode === 'robot'
+      ? `${playerDisplayName(currentColor())} to move.`
+      : 'Black to move. Click an intersection.';
+    updatePanel(msg, null);
+    renderHistory();
+    maybeAiTurn();
+  }
+
+  function startHumanMode() {
+    playMode = 'human';
+    humanColor = BLACK;
+    updateModeLabel();
+    hideModeOverlay();
+    reset();
+  }
+
+  function startRobotMode() {
+    playMode = 'robot';
+    humanColor = humanColorSel.value === 'W' ? WHITE : BLACK;
+    const keyFieldOpen = !geminiKeyField.classList.contains('hidden');
+    const key = geminiKeyInput.value.trim();
+    if (keyFieldOpen) {
+      if (key) localStorage.setItem(STORAGE_KEY, key);
+      else localStorage.removeItem(STORAGE_KEY);
+    }
+    updateModeLabel();
+    hideModeOverlay();
+    reset();
+  }
+
+  // ---------- Event wiring ----------
+  cellsEl.addEventListener('click', (e) => {
+    const cell = e.target.closest('.cell');
+    if (!cell || !cellsEl.contains(cell)) return;
+    const x = +cell.dataset.x;
+    const y = +cell.dataset.y;
+    tryMove(x, y);
+  });
+
+  btnNew.addEventListener('click', reset);
+  btnUndo.addEventListener('click', undo);
+  btnPass.addEventListener('click', pass);
+  btnChangeMode.addEventListener('click', showModeOverlay);
+  pickHuman.addEventListener('click', startHumanMode);
+  pickRobot.addEventListener('click', () => {
+    modeChoices.style.display = 'none';
+    robotSetup.classList.add('visible');
+    refreshRobotSetupUi(false);
+  });
+  btnChangeGeminiKey.addEventListener('click', () => refreshRobotSetupUi(true));
+  robotBack.addEventListener('click', () => {
+    robotSetup.classList.remove('visible');
+    modeChoices.style.display = '';
+  });
+  robotStart.addEventListener('click', startRobotMode);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.key === 'Escape') {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    } else if (e.key === 'u' || e.key === 'U') {
+      undo();
+    } else if (e.key === 'n' || e.key === 'N') {
+      reset();
+    }
+  });
+
+  // ---------- Init ----------
+  buildGrid();
+  buildCells();
+  buildLabels();
+  boardEl.classList.add('human-turn');
+  refreshInteractionState();
+  updateModeLabel();
+  showModeOverlay();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Secrets and signing (never commit)
+password.txt
+*.jks
+*.keystore
+.env
+.env.*
+
+# Android build and IDE (see android/.gitignore)
+android/.gradle/
+android/**/build/
+android/.idea/
+android/local.properties
+android/*.iml
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+
+# Release bundles (build locally)
+*.aab
+*.apk
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db

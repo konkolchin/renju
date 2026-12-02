@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="renju_bg">#edd0a8</color>
+    <color name="renju_accent">#4a90e2</color>
+</resources>
